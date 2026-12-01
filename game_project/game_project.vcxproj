@@ -140,13 +140,22 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="boss.cpp" />
+    <ClCompile Include="entity.cpp" />
+    <ClCompile Include="game_world.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="player.cpp" />
     <ClCompile Include="weapon.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="boss.hpp" />
+    <ClInclude Include="combat_strategy.hpp" />
+    <ClInclude Include="entity.hpp" />
+    <ClInclude Include="game_exceptions.hpp" />
+    <ClInclude Include="game_world.hpp" />
+    <ClInclude Include="iattackable.hpp" />
     <ClInclude Include="player.hpp" />
+    <ClInclude Include="rubles.hpp" />
+    <ClInclude Include="templates.hpp" />
     <ClInclude Include="weapon.hpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

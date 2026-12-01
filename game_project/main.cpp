@@ -1,184 +1,134 @@
-#include "boss.hpp"
-#include "player.hpp"
-#include "weapon.hpp"
+п»ї#include "game_world.hpp"
+#include "rubles.hpp"
+#include "templates.hpp"
+#include "game_exceptions.hpp"
 #include <iostream>
-#include <locale.h>
+#include <vector>
+#include <map>
+#include <list>
+#include <variant>
+#include <algorithm>
+#include <ranges>
+#include <functional>
 #include <windows.h>
 
 using namespace game;
 
-static void PrintState(const Player& player, const Boss& boss)
-{
-    std::cout << "--- Состояние ---\n";
-    std::cout << "Игрок: " << player.GetName()
-        << ", ОЗ: " << player.GetHealth() << "/" << player.GetMaxHealth()
-        << ", зелий: " << player.GetPotions()
-        << ", оружие: " << player.GetWeapon().GetName()
-        << " (" << player.GetWeapon().GetDamage() << ")\n";
-    std::cout<< "Босс: " << boss.GetName()
-        << ", ОЗ: " << boss.GetHealth() << "\n";
-    std::cout << "-----------------\n";
-}
+// 1. Variant РґР»СЏ С‚РёРїРѕРІ СѓСЂРѕРЅР°
+struct PhysicalDamage { int amount; };
+struct MagicDamage { int amount; std::string element; };
+struct PoisonDamage { int amount; int duration; };
+using DamageType = std::variant<PhysicalDamage, MagicDamage, PoisonDamage>;
 
-int main()
-{  
-    setlocale(LC_ALL, "Russian");
-    std::cout << "=== Сценарий 5: смерть от босса ===\n\n";
+// 2. РљР»Р°СЃСЃ СЃ std::function РІ РїРѕР»Рµ (Р›Р 7 Рї.6)
+class DamageCalculator {
+private:
+    std::function<int(int)> m_modifier;
+public:
+    DamageCalculator(std::function<int(int)> modifier) : m_modifier(modifier) {}
+    void SetModifier(std::function<int(int)> modifier) { m_modifier = modifier; }
+    int Calculate(int baseDamage) const { return m_modifier(baseDamage); }
+};
 
-    // --- Статическая инициализация ---
-    {
-        std::cout << "\n[Статическая инициализация]\n";
-        Player staticPlayer("StaticHero", 100, 2, Weapon::Type::eSword, "SteelSword", 15);
-        Boss staticBoss("StaticBoss", 200, 30, &staticPlayer);
+int main() {
+    SetConsoleOutputCP(65001);
+    try {
+        // --- 1. РљРѕРЅС‚РµР№РЅРµСЂС‹: std::vector Рё std::map ---
+        std::vector < std::unique_ptr < BaseEntity>> entities;
+        entities.push_back(std::make_unique<Player>("Hero", 100, 2, "Sword", 20));
+        entities.push_back(std::make_unique<Boss>("Dragon", 200, 45));
+        entities.push_back(std::make_unique<Boss>("Goblin", 50, 10));
 
-        PrintState(staticPlayer, staticBoss);
-        staticBoss.AttackTarget();
-        staticPlayer.Attack();
-        PrintState(staticPlayer, staticBoss);
-    }
+        std::map<std::string, int> monsterKills;
+        monsterKills["Dragon"] = 1;
+        monsterKills["Goblin"] = 5;
 
-    // --- Динамическая инициализация ---
-    {
-        std::cout << "\n[Динамическая инициализация new/delete]\n";
-        auto* dynPlayer = new Player("DynHero", 100, 1, Weapon::Type::eBow, "LongBow", 12);
-        auto* dynBoss = new Boss("DynBoss", 150, 35, dynPlayer);
+        // --- 2. РђР»РіРѕСЂРёС‚РјС‹: СЃРѕСЂС‚РёСЂРѕРІРєР° Рё РїРѕРёСЃРє ---
+        std::cout << "=== РЎРѕСЂС‚РёСЂРѕРІРєР° РїРѕ РёРјРµРЅРё ===\n";
+        std::ranges::sort(entities, [](const auto& a, const auto& b) {
+            return a->GetName() < b->GetName();
+            });
+        for (const auto& e : entities) std::cout <<* e << "\n";
 
-        PrintState(*dynPlayer, *dynBoss);
-        dynBoss->AttackTarget();
-        dynPlayer->Attack();
-        PrintState(*dynPlayer, *dynBoss);
+        std::cout << "\n=== РџРѕРёСЃРє СЃ find_if ===\n";
+        auto it = std::ranges::find_if(entities, [](const auto& e) {
+            return e->GetName() == "Dragon";
+            });
+        if (it != entities.end()) {
+            std::cout << "РќР°Р№РґРµРЅ: " << * *it << "\n";
+        }
 
-        delete dynBoss;
-        delete dynPlayer;
-    }
+        // --- 3. Views: С„РёР»СЊС‚СЂР°С†РёСЏ Р¶РёРІС‹С… РІСЂР°РіРѕРІ (Р»РµРЅРёРІС‹Рµ РІС‹С‡РёСЃР»РµРЅРёСЏ) ---
+        std::cout << "\n=== Views: С‚РѕР»СЊРєРѕ Р¶РёРІС‹Рµ ===\n";
+        auto aliveView = entities | std::views::filter([](const auto& e) {
+            return e->IsAlive();
+            });
+        for (const auto& e : aliveView) {
+            std::cout << e->GetName() << " (РћР—: " << e->GetHealth() << ")\n";
+        }
 
-    // --- Ссылки и указатели ---
-    {
-        std::cout << "\n[Работа по ссылке и указателю]\n";
-        Player refPlayer("RefHero", 80, 2, Weapon::Type::eSpear, "Spear", 18);
-        Boss   refBoss("RefBoss", 120, 25, &refPlayer);
-
-        Player& playerRef = refPlayer;
-        Boss* bossPtr = &refBoss;
-
-        PrintState(playerRef, *bossPtr);
-        bossPtr->AttackTarget();
-        playerRef.Attack();
-        PrintState(playerRef, *bossPtr);
-    }
-
-    // --- Динамический массив объектов класса ---
-    {
-        std::cout << "\n[Динамический массив объектов класса]\n";
-        Player* players = new Player[2]{
-            Player("P1", 50, 1, Weapon::Type::eSword, "Sword1", 10),
-            Player("P2", 60, 1, Weapon::Type::eBow, "Bow1", 12)
+        // --- 4. Variant Рё visit ---
+        std::cout << "\n=== Variant (РўРёРїС‹ СѓСЂРѕРЅР°) ===\n";
+        std::vector<DamageType> attacks{
+            PhysicalDamage{20},
+            MagicDamage{30, "Fire"},
+            PoisonDamage{5, 3}
         };
 
-        std::cout << "Игрок 1: " << players[0].GetName()
-            << ", ОЗ: " << players[0].GetHealth() << "\n";
-        std::cout << "Игрок 2: " << players[1].GetName()
-            << ", ОЗ: " << players[1].GetHealth() << "\n";
-
-        delete[] players;
-    }
-
-    // --- Массив динамических объектов класса ---
-    {
-        std::cout << "\n[Массив динамических объектов класса]\n";
-        auto** playerPtrs = new Player * [2];
-        playerPtrs[0] = new Player("DP1", 70, 1, Weapon::Type::eSpear, "Spear1", 15);
-        playerPtrs[1] = new Player("DP2", 90, 2, Weapon::Type::eSword, "Sword2", 20);
-
-        std::cout << "Игрок 1: " << playerPtrs[0]->GetName()
-            << ", ОЗ: " << playerPtrs[0]->GetHealth() << "\n";
-        std::cout << "Игрок 2: " << playerPtrs[1]->GetName()
-            << ", ОЗ: " << playerPtrs[1]->GetHealth() << "\n";
-
-        delete playerPtrs[0];
-        delete playerPtrs[1];
-        delete[] playerPtrs;
-    }
-
-    // --- Время жизни: композиция ---
-    {
-        std::cout << "\n[Композиция: Player содержит Weapon]\n";
-        std::cout << "Входим во вложенный блок...\n";
-        {
-            Player innerPlayer("InnerHero", 100, 1, Weapon::Type::eSword, "InnerSword", 15);
-            std::cout << "Игрок создан, оружие: " << innerPlayer.GetWeapon().GetName() << "\n";
-            std::cout << "Выходим из вложенного блока...\n";
-        }
-        std::cout<< "Вышли из блока. Деструкторы Player и Weapon вызваны автоматически.\n";
-    }
-
-    // -- - Время жизни : агрегация-- -
-    {
-        std::cout << "\n[Агрегация: Boss использует Player]\n";
-        Player aggPlayer("AggHero", 100, 1, Weapon::Type::eSword, "AggSword", 15);
-
-        {
-            std::cout << "Входим во вложенный блок, создаём босса...\n";
-            Boss aggBoss("AggBoss", 100, 20, &aggPlayer);
-            aggBoss.AttackTarget();
-            aggPlayer.Attack();
-            std::cout << "Выходим из вложенного блока, босс уничтожается...\n";
+        for (const auto& attack : attacks) {
+            std::visit([](const auto& dmg) {
+                using T = std::decay_t<decltype(dmg)>;
+                if constexpr (std::is_same_v<T, PhysicalDamage>) {
+                    std::cout << "Р¤РёР·. СѓСЂРѕРЅ: " << dmg.amount << "\n";
+                }
+                else if constexpr (std::is_same_v<T, MagicDamage>) {
+                    std::cout << "РњР°Рі. СѓСЂРѕРЅ (" << dmg.element << "): " << dmg.amount << "\n";
+                }
+                else if constexpr (std::is_same_v<T, PoisonDamage>) {
+                    std::cout << "РЇРґ: " << dmg.amount << " РІ С‚РµС‡РµРЅРёРµ " << dmg.duration << " С…РѕРґРѕРІ\n";
+                }
+                }, attack);
         }
 
-        std::cout << "Босс уничтожен, но игрок продолжает существовать.\n";
-        std::cout << "Игрок: " << aggPlayer.GetName()
-            << ", ОЗ: " << aggPlayer.GetHealth() << "/" << aggPlayer.GetMaxHealth() << "\n";
+        // --- 5. Р—Р°С…РІР°С‚ РїРµСЂРµРјРµРЅРЅС‹С… Р»СЏРјР±РґР°РјРё ---
+        std::cout << "\n=== Р—Р°С…РІР°С‚ РїРµСЂРµРјРµРЅРЅС‹С… ===\n";
+        int limit = 50;
+        auto byValue = [limit](const auto& e) { return e->GetHealth() > limit; };
+        auto byReference = [&limit](const auto& e) { return e->GetHealth() > limit; };
 
-        aggPlayer.TakeDamage(10);
-        std::cout << "Игрок после урона: ОЗ = " << aggPlayer.GetHealth() << "\n";
-        std::cout << "Игрок жив: " <<(aggPlayer.IsAlive() ? "да" : "нет") << "\n";
+        limit = 100; // РњРµРЅСЏРµРј РїРµСЂРµРјРµРЅРЅСѓСЋ
+
+        std::cout << "Р—Р°С…РІР°С‚ РїРѕ Р·РЅР°С‡РµРЅРёСЋ (limit=50): " << std::ranges::count_if(entities, byValue) << "\n";
+        std::cout << "Р—Р°С…РІР°С‚ РїРѕ СЃСЃС‹Р»РєРµ (limit=100): " << std::ranges::count_if(entities, byReference) << "\n";
+
+        // --- 6. std::function РІ РїРѕР»Рµ ---
+        std::cout << "\n=== std::function РІ РїРѕР»Рµ ===\n";
+        DamageCalculator calc([](int base) { return base; }); // РћР±С‹С‡РЅС‹Р№ СѓСЂРѕРЅ
+        std::cout << "РћР±С‹С‡РЅС‹Р№ СѓСЂРѕРЅ (20): " << calc.Calculate(20) << "\n";
+
+        calc.SetModifier([](int base) { return base * 2; }); // РљСЂРёС‚РёС‡РµСЃРєРёР№ СѓСЂРѕРЅ
+        std::cout << "РљСЂРёС‚РёС‡РµСЃРєРёР№ СѓСЂРѕРЅ (20): " << calc.Calculate(20) << "\n";
+
+        // --- 7. РћР±РѕР±С‰РµРЅРЅР°СЏ Р»СЏРјР±РґР° (auto) ---
+        std::cout << "\n=== РћР±РѕР±С‰РµРЅРЅР°СЏ Р»СЏРјР±РґР° ===\n";
+        auto printContainer = [](const auto& container) {
+            for (const auto& item : container) {
+                // Р•СЃР»Рё СЌС‚Рѕ unique_ptr, РІС‹РІРѕРґРёРј С‡РµСЂРµР· СЂР°Р·С‹РјРµРЅРѕРІР°РЅРёРµ
+                if constexpr (requires { *item; }) std::cout <<**& item << "; ";
+                else std::cout << item << "; ";
+            }
+            std::cout << "\n";
+            };
+
+        std::list<std::string> names{ "Hero", "Dragon" };
+        std::vector<Rubles> money{ Rubles(10), Rubles(50) };
+
+        printContainer(names);
+        printContainer(money);
+
     }
-
-    // --- Сценарий 5 ---
-    {
-        std::cout << "\n=== Сценарий 5: смерть от босса ===\n";
-
-        Player hero("Hero", 100, 2, Weapon::Type::eSword, "Excalibur", 25);
-        Boss   boss("Dragon", 200, 45, &hero);
-
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Бой начинается --\n";
-        boss.AttackTarget();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Игрок использует зелье --\n";
-        hero.UsePotion();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Босс атакует снова --\n";
-        boss.AttackTarget();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Игрок использует последнее зелье --\n";
-        hero.UsePotion();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Босс атакует снова --\n";
-        boss.AttackTarget();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Попытка использовать зелье, когда их нет --\n";
-        hero.UsePotion();
-
-        std::cout << "\n-- Босс наносит смертельный удар --\n";
-        boss.AttackTarget();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Проверка: игрок мёртв --\n";
-        std::cout << "Игрок жив: " <<(hero.IsAlive() ? "да" : "нет") << "\n";
-
-        std::cout << "\n-- Босс пытается атаковать мёртвого игрока --\n";
-        boss.AttackTarget();
-
-        std::cout << "\n-- Конец боя --\n";
+    catch (const std::exception& ex) {
+        std::cerr << "РћС€РёР±РєР°: " << ex.what() << "\n";
     }
-
-    std::cout << "\n=== Конец программы ===\n";
     return 0;
 }
