@@ -1,35 +1,25 @@
 ﻿#pragma once
-
-#include "entity.hpp"
-#include "player.hpp"
 #include <string>
-#include <memory>
+#include <cstdint>
 
-namespace game
-{
+namespace game {
+    class Player; // Предварительное объявление
 
-    class Boss : public BaseEntity
-    {
+    class Boss {
     private:
-        int m_damage;
-        std::weak_ptr<Player> m_target;
-
+        std::string m_name;
+        std::int32_t m_health;
+        std::int32_t m_damage;
     public:
-        Boss(const std::string& name, int health, int damage, std::shared_ptr<Player> target);
+        Boss(const std::string& name, std::int32_t health, std::int32_t damage);
+        ~Boss() = default;
 
-        // Конструктор копирования (нужен для Clone)
-        Boss(const Boss& other);
+        // Босс атакует цель, которую ему передали извне
+        void AttackTarget(Player& target);
+        void TakeDamage(std::int32_t damage);
 
-        ~Boss() override = default;
-
-        void ReceiveDamage(int damage) override;
-        std::unique_ptr<BaseEntity> Clone() const override;
-        std::string Describe() const override;
-        std::string GetTypeName() const override { return "Босс"; }
-        std::string GetAttackMessage() const override { return "Босс атакует!"; }
-
-        void SetTarget(std::shared_ptr<Player> target);
-        void AttackTarget();
+        const std::string& GetName() const { return m_name; }
+        std::int32_t GetHealth() const { return m_health; }
+        bool IsAlive() const { return m_health > 0; }
     };
-
-} // namespace game
+}

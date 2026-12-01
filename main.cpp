@@ -1,76 +1,36 @@
-﻿#include "player.hpp"
-#include "boss.hpp"
-#include "game_exceptions.hpp"
+﻿#include "game_world.hpp"
 #include <iostream>
-#include <vector>
 #include <windows.h>
-#include <locale.h>
+#include<locale.h>
 
 using namespace game;
 
-// Функция, работающая ТОЛЬКО через интерфейс (не зная классов)
-void ApplyDamage(IAttackable& target, int damage)
-{
-    std::cout << "[Система] Наносим урон через интерфейс IAttackable...\n";
-    target.ReceiveDamage(damage);
-}
-
-int main()
-{
+int main() {
     setlocale(LC_ALL, "Russian");
-    SetConsoleOutputCP(65001);
-    std::cout << "=== ЛР 5: Полиморфизм, интерфейсы, исключения ===\n\n";
+    //SetConsoleOutputCP(65001);
+    std::cout << "=== ЛР 3: Умные указатели (GameWorld) ===\n\n";
 
-    try {
-        auto hero = std::make_shared<Player>("Hero", 100, 1, Weapon::Type::eSword, "Excalibur", 20);
-        auto boss = std::make_unique<Boss>("Dragon", 200, 45, hero);
-
-        std::cout << "\n--- 1. Интерфейсы и множественное наследование ---\n";
-        // Передаем объекты через интерфейс
-        ApplyDamage(*hero, 10);
-        ApplyDamage(*boss, 50);
-
-        std::cout << "\n--- 2. Раннее и позднее связывание ---\n";
-        BaseEntity* ptr = hero.get();
-        // Раннее связывание (вызывается метод BaseEntity)
-        std::cout << "Раннее: " << ptr->GetEarlyBindingType() << "\n";
-        // Позднее связывание (вызывается метод Player)
-        std::cout << "Позднее: " << ptr->GetTypeName() << "\n";
-
-        std::cout << "\n--- 3. Проверка типа (dynamic_cast) ---\n";
-        BaseEntity* entities[] = { hero.get(), boss.get() };
-        for (auto* e : entities) {
-            // Проверяем, реализует ли объект интерфейс (хотя тут все реализуют, для примера)
-            if (auto* attackable = dynamic_cast<IAttackable*>(e)) {
-                std::cout << e->GetName() << " умеет получать урон.\n";
-            }
-        }
-
-        std::cout << "\n--- 4. Конфигурирование (смена поведения) ---\n";
-        std::cout << "Обычная атака:\n";
-        hero->Attack();
-
-        std::cout << "Меняем тактику на критическую:\n";
-        hero->SetStrategy(std::make_unique<CriticalDamageStrategy>());
-        hero->Attack();
-
-        std::cout << "\n--- 5. Исключения ---\n";
-        std::cout << "Пытаемся использовать зелье (оно есть):\n";
-        hero->UsePotion(); // Успешно
-
-        std::cout << "Пытаемся использовать зелье еще раз (их больше нет):\n";
-        hero->UsePotion(); // Бросит исключение GameRuleException
-
+    // 1. Демонстрация unique_ptr
+    {
+        auto boss = std::make_unique<Boss>("UniqueBoss", 200, 45);
+        std::cout << "Босс создан (unique_ptr).\n";
     }
-    catch (const GameRuleException& ex) {
-        // Перехват частного исключения
-        std::cerr << "\n[ОШИБКА ИГРЫ]: " << ex.what() << "\n";
-    }
-    catch (const std::exception& ex) {
-        // Перехват общего исключения (идет после частного)
-        std::cerr << "\n[СИСТЕМНАЯ ОШИБКА]: " << ex.what() << "\n";
-    }
+    std::cout << "Вышли из блока. Босс уничтожен.\n\n";
 
-    std::cout << "\n=== Конец программы ===\n";
+    // 2. Демонстрация shared_ptr и GameWorld
+    {
+        auto hero = std::make_shared<Player>("Hero", 100, 2, Weapon::Type::eSword, "Excalibur", 25);
+        auto boss = std::make_unique<Boss>("Dragon", 200, 45);
+
+        // Передаем их в мир (Босс передается по move, Игрок копируется)
+        GameWorld world(hero, std::move(boss));
+
+        std::cout << "Владельцев hero (в main): " << hero.use_count() << "\n"; // 1
+
+        world.PrintState();
+        world.StartCombat();
+        world.PrintState();
+    } // Уничтожается GameWorld (вместе с Boss и Player)
+
     return 0;
 }
