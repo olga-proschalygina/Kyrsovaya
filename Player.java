@@ -1,43 +1,33 @@
 public final class Player extends BaseEntity {
     private final Weapon weapon;
     private int potions;
+    private ICombatStrategy strategy;
 
     public Player(String name, int health, int potions, String wName, int wDamage) {
         super(name, health);
-        this.potions = potions > 0 ? potions : 0;
+        if (potions < 0) throw new GameRuleException("Зелий < 0");
+        this.potions = potions;
         this.weapon = new Weapon(wName, wDamage);
+        this.strategy = new NormalDamageStrategy();
     }
-
     public Player(Player other) {
         super(other);
         this.potions = other.potions;
         this.weapon = new Weapon(other.weapon.getName(), other.weapon.attack());
+        this.strategy = new NormalDamageStrategy();
     }
-
     @Override
-    public void takeDamage(int damage) {
-        if (damage <= 0) return;
-        this.health = Math.max(0, this.health - damage);
-        System.out.println("[Player] " + name + " получил урон " + damage + ". ОЗ: " + health);
-    }
-
+    public BaseEntity cloneEntity() { return new Player(this); }
     @Override
-    public BaseEntity cloneEntity() {
-        return new Player(this);
-    }
-
+    public String describe() { return super.describe() + ", зелий: " + potions; }
     @Override
-    public String describe() {
-        return super.describe() + ", зелий: " + potions; 
+    public String getTypeName() { return "Игрок"; }
+    @Override
+    public String getAttackMessage() { return "Игрок атакует!"; }
+    
+    public int attack() {
+        int dmg = strategy.calculateDamage(weapon.attack());
+        return dmg;
     }
-
-    public boolean usePotion() {
-        if (potions <= 0 || health >= maxHealth) return false;
-        potions--;
-        health = Math.min(maxHealth, health + 30);
-        System.out.println("[Player] " + name + " использовал зелье. ОЗ: " + health);
-        return true;
-    }
-
-    public int attack() { return weapon.attack(); }
+    public void setStrategy(ICombatStrategy strategy) { this.strategy = strategy; }
 }

@@ -6,14 +6,14 @@ public class GameWorld {
         this.player = player;
         this.boss = boss;
     }
-
     public void startCombat() {
         if (player == null || boss == null) return;
+        if (!player.isAlive()) throw new GameRuleException("Игрок мертв");
         
-        System.out.println("--- Бой начался! ---");
-        boss.attackTarget(player); // Босс бьет игрока
-        int dmg = player.attack(); // Игрок бьет босса
-        boss.takeDamage(dmg);
-        System.out.println("--------------------");
+        System.out.println("[Boss] " + boss.getName() + " атакует " + player.getName() + "!");
+        player.receiveDamage(boss.getDamage());
+        
+        if (!boss.isAlive()) throw new GameRuleException("Босс мертв");
+        boss.receiveDamage(player.attack());
     }
 }
