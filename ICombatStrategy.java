@@ -3,15 +3,9 @@ public interface ICombatStrategy {
 }
 
 class NormalDamageStrategy implements ICombatStrategy {
-    @Override
-    public int calculateDamage(int baseDamage) {
-        return baseDamage;
-    }
+    public int calculateDamage(int baseDamage) { return baseDamage; }
 }
 
 class CriticalDamageStrategy implements ICombatStrategy {
-    @Override
-    public int calculateDamage(int baseDamage) {
-        return baseDamage * 2;
-    }
+    public int calculateDamage(int baseDamage) { return baseDamage * 2; }
 }
