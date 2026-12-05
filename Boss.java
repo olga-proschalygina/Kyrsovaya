@@ -1,21 +1,20 @@
 public class Boss extends BaseEntity {
     private final int damage;
+    private Player target;
 
-    public Boss(String name, int health, int damage) {
+    public Boss(String name, int health, int damage, Player target) {
         super(name, health);
-        this.damage = damage > 0 ? damage : 1;
+        if (damage <= 0) {
+            throw new GameRuleException("Урон босса не может быть <= 0");
+        }
+        this.damage = damage;
+        this.target = target;
     }
 
     public Boss(Boss other) {
         super(other);
         this.damage = other.damage;
-    }
-
-    @Override
-    public void takeDamage(int damage) {
-        if (damage <= 0) return;
-        this.health = Math.max(0, this.health - damage);
-        System.out.println("[Boss] " + name + " получил урон " + damage + ". ОЗ: " + health);
+        this.target = other.target;
     }
 
     @Override
@@ -25,16 +24,22 @@ public class Boss extends BaseEntity {
 
     @Override
     public String describe() {
-        return "БОСС: " + name + " (Урон: " + damage + ")"; 
+        return "БОСС: " + name + " (Урон: " + damage + ")";
     }
 
-    // Атакует того, кого ему передали
-    public void attackTarget(Player target) {
+    @Override
+    public String getTypeName() { return "Босс"; }
+
+    @Override
+    public String getAttackMessage() { return "Босс атакует!"; }
+
+    public void attackTarget() {
         if (target == null || !target.isAlive()) {
-            System.out.println("[Boss] Отказ: цель мертва или отсутствует.");
-            return;
+            throw new GameRuleException("Босс не может атаковать: цель мертва или отсутствует.");
         }
-        System.out.println("[Boss] " + name + " атакует " + target.getName() + " на " + damage + " урона.");
-        target.takeDamage(damage);
+        System.out.println("[Boss] " + name + " атакует " + target.getName() + "!");
+        target.receiveDamage(damage);
     }
+
+    public void setTarget(Player target) { this.target = target; }
 }

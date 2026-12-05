@@ -1,24 +1,24 @@
 public final class Player extends BaseEntity {
     private final Weapon weapon;
     private int potions;
+    private ICombatStrategy strategy;
 
-    public Player(String name, int health, int potions, String wName, int wDamage) {
+    public Player(String name, int health, int potions, Weapon.Type weaponType, String weaponName, int weaponDamage) {
         super(name, health);
-        this.potions = potions > 0 ? potions : 0;
-        this.weapon = new Weapon(wName, wDamage);
+        if (potions < 0) {
+            throw new GameRuleException("Количество зелий не может быть отрицательным");
+        }
+        this.potions = potions;
+        this.weapon = new Weapon(weaponType, weaponName, weaponDamage);
+        this.strategy = new NormalDamageStrategy();
     }
 
+    // Конструктор копирования
     public Player(Player other) {
         super(other);
         this.potions = other.potions;
-        this.weapon = new Weapon(other.weapon.getName(), other.weapon.attack());
-    }
-
-    @Override
-    public void takeDamage(int damage) {
-        if (damage <= 0) return;
-        this.health = Math.max(0, this.health - damage);
-        System.out.println("[Player] " + name + " получил урон " + damage + ". ОЗ: " + health);
+        this.weapon = new Weapon(other.weapon.getType(), other.weapon.getName(), other.weapon.getDamage());
+        this.strategy = new NormalDamageStrategy();
     }
 
     @Override
@@ -28,16 +28,35 @@ public final class Player extends BaseEntity {
 
     @Override
     public String describe() {
-        return super.describe() + ", зелий: " + potions; 
+        return super.describe() + ", зелий: " + potions;
     }
 
-    public boolean usePotion() {
-        if (potions <= 0 || health >= maxHealth) return false;
+    @Override
+    public String getTypeName() { return "Игрок"; }
+
+    @Override
+    public String getAttackMessage() { return "Игрок атакует!"; }
+
+    public void usePotion() {
+        if (potions <= 0) {
+            throw new GameRuleException("Нет зелий для использования!");
+        }
+        if (health >= maxHealth) {
+            throw new GameRuleException("Здоровье уже максимальное!");
+        }
         potions--;
         health = Math.min(maxHealth, health + 30);
         System.out.println("[Player] " + name + " использовал зелье. ОЗ: " + health);
-        return true;
     }
 
-    public int attack() { return weapon.attack(); }
+    public int attack() {
+        int baseDamage = weapon.attack();
+        int finalDamage = strategy.calculateDamage(baseDamage);
+        System.out.println("[Player] " + name + " атакует на " + finalDamage + " урона.");
+        return finalDamage;
+    }
+
+    public void setStrategy(ICombatStrategy strategy) {
+        this.strategy = strategy;
+    }
 }
