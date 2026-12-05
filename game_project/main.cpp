@@ -1,182 +1,67 @@
-#include "boss.hpp"
-#include "player.hpp"
-#include "weapon.hpp"
 #include <iostream>
-#include <locale.h>
+#include <vector>
+#include <memory>
 #include <windows.h>
+
+#include "game_world.hpp"
+#include "player.hpp"
+#include "boss.hpp"
+#include "rubles.hpp"
+#include "templates.hpp"
 
 using namespace game;
 
-static void PrintState(const Player& player, const Boss& boss)
-{
-    std::cout << "--- Состояние ---\n";
-    std::cout << "Игрок: " << player.GetName()
-        << ", ОЗ: " << player.GetHealth() << "/" << player.GetMaxHealth()
-        << ", зелий: " << player.GetPotions()
-        << ", оружие: " << player.GetWeapon().GetName()
-        << " (" << player.GetWeapon().GetDamage() << ")\n";
-    std::cout<< "Босс: " << boss.GetName()
-        << ", ОЗ: " << boss.GetHealth() << "\n";
-    std::cout << "-----------------\n";
+// 1. Демонстрация перегрузки функций (ЛР 6)
+void PrintInfo(const Player& p) {
+    std::cout << "Перегрузка (Player): " << p.GetName() << "\n";
 }
 
-int main()
-{  
-    setlocale(LC_ALL, "Russian");
-    std::cout << "=== Сценарий 5: смерть от босса ===\n\n";
+void PrintInfo(int id) {
+    std::cout << "Перегрузка (int): ID = " << id << "\n";
+}
 
-    // --- Статическая инициализация ---
-    {
-        std::cout << "\n[Статическая инициализация]\n";
-        Player staticPlayer("StaticHero", 100, 2, Weapon::Type::eSword, "SteelSword", 15);
-        Boss staticBoss("StaticBoss", 200, 30, &staticPlayer);
+int main() {
+    SetConsoleOutputCP(65001); // Для вывода русского текста в консоль
 
-        PrintState(staticPlayer, staticBoss);
-        staticBoss.AttackTarget();
-        staticPlayer.Attack();
-        PrintState(staticPlayer, staticBoss);
+    try {
+        std::cout << "=== 1. Перегрузка функций ===\n";
+        auto hero = std::make_unique<Player>("Hero", 100, 1, "Excalibur", 20);
+        PrintInfo(*hero);
+        PrintInfo(42);
+
+        std::cout << "\n=== 2. Перегрузка операторов и friend (Rubles) ===\n";
+        Rubles fine(10);
+        Rubles deposit(250, 50);
+
+        // Используем перегруженные операторы * и +
+        Rubles total = fine * 12 + deposit;
+        std::cout << "Итоговая сумма: " << total << "\n";
+        std::cout << std::boolalpha << "Штраф меньше залога? " <<(fine < deposit) << "\n";
+
+        std::cout << "\n=== 3. Дружественный вывод для иерархии (operator«) ===\n";
+        auto boss = std::make_unique<Boss>("Dragon", 200, 45);
+        std::cout <<* hero << "\n";
+        std::cout <<* boss << "\n";
+
+        std::cout << "\n=== 4. Шаблонная функция с концептом (Percent) ===\n";
+        std::cout << "Процент (int): " << Percent(3, 12) << "%\n";
+        std::cout << "Процент (double): " << Percent(1.5, 6.0) << "%\n";
+
+        std::cout << "\n=== 5. Шаблонный класс (Catalog) ===\n";
+        Catalog<Player> players("Герои");
+        players.Add(std::make_unique<Player>(*hero));
+        std::cout << "Игроков в каталоге: " << players.Size() << "\n";
+
+        std::cout << "\n=== 6. Бой через GameWorld ===\n";
+        auto battleHero = std::make_shared<Player>(*hero);
+
+        // Передаем игрока и босса в GameWorld. 
+        GameWorld world(battleHero, std::move(boss));
+        world.StartCombat();
+
     }
-
-    // --- Динамическая инициализация ---
-    {
-        std::cout << "\n[Динамическая инициализация new/delete]\n";
-        auto* dynPlayer = new Player("DynHero", 100, 1, Weapon::Type::eBow, "LongBow", 12);
-        auto* dynBoss = new Boss("DynBoss", 150, 35, dynPlayer);
-
-        PrintState(*dynPlayer, *dynBoss);
-        dynBoss->AttackTarget();
-        dynPlayer->Attack();
-        PrintState(*dynPlayer, *dynBoss);
-
-        delete dynBoss;
-        delete dynPlayer;
-    }
-
-    // --- Ссылки и указатели ---
-    {
-        std::cout << "\n[Работа по ссылке и указателю]\n";
-        Player refPlayer("RefHero", 80, 2, Weapon::Type::eSpear, "Spear", 18);
-        Boss   refBoss("RefBoss", 120, 25, &refPlayer);
-
-        Player& playerRef = refPlayer;
-        Boss* bossPtr = &refBoss;
-
-        PrintState(playerRef, *bossPtr);
-        bossPtr->AttackTarget();
-        playerRef.Attack();
-        PrintState(playerRef, *bossPtr);
-    }
-
-    // --- Динамический массив объектов класса ---
-    {
-        std::cout << "\n[Динамический массив объектов класса]\n";
-        Player* players = new Player[2]{
-            Player("P1", 50, 1, Weapon::Type::eSword, "Sword1", 10),
-            Player("P2", 60, 1, Weapon::Type::eBow, "Bow1", 12)
-        };
-
-        std::cout << "Игрок 1: " << players[0].GetName()
-            << ", ОЗ: " << players[0].GetHealth() << "\n";
-        std::cout << "Игрок 2: " << players[1].GetName()
-            << ", ОЗ: " << players[1].GetHealth() << "\n";
-
-        delete[] players;
-    }
-
-    // --- Массив динамических объектов класса ---
-    {
-        std::cout << "\n[Массив динамических объектов класса]\n";
-        auto** playerPtrs = new Player * [2];
-        playerPtrs[0] = new Player("DP1", 70, 1, Weapon::Type::eSpear, "Spear1", 15);
-        playerPtrs[1] = new Player("DP2", 90, 2, Weapon::Type::eSword, "Sword2", 20);
-
-        std::cout << "Игрок 1: " << playerPtrs[0]->GetName()
-            << ", ОЗ: " << playerPtrs[0]->GetHealth() << "\n";
-        std::cout << "Игрок 2: " << playerPtrs[1]->GetName()
-            << ", ОЗ: " << playerPtrs[1]->GetHealth() << "\n";
-
-        delete playerPtrs[0];
-        delete playerPtrs[1];
-        delete[] playerPtrs;
-    }
-
-    // --- Время жизни: композиция ---
-    {
-        std::cout << "\n[Композиция: Player содержит Weapon]\n";
-        std::cout << "Входим во вложенный блок...\n";
-        {
-            Player innerPlayer("InnerHero", 100, 1, Weapon::Type::eSword, "InnerSword", 15);
-            std::cout << "Игрок создан, оружие: " << innerPlayer.GetWeapon().GetName() << "\n";
-            std::cout << "Выходим из вложенного блока...\n";
-        }
-        std::cout<< "Вышли из блока. Деструкторы Player и Weapon вызваны автоматически.\n";
-    }
-
-    // -- - Время жизни : агрегация-- -
-    {
-        std::cout << "\n[Агрегация: Boss использует Player]\n";
-        Player aggPlayer("AggHero", 100, 1, Weapon::Type::eSword, "AggSword", 15);
-
-        {
-            std::cout << "Входим во вложенный блок, создаём босса...\n";
-            Boss aggBoss("AggBoss", 100, 20, &aggPlayer);
-            aggBoss.AttackTarget();
-            aggPlayer.Attack();
-            std::cout << "Выходим из вложенного блока, босс уничтожается...\n";
-        }
-
-        std::cout << "Босс уничтожен, но игрок продолжает существовать.\n";
-        std::cout << "Игрок: " << aggPlayer.GetName()
-            << ", ОЗ: " << aggPlayer.GetHealth() << "/" << aggPlayer.GetMaxHealth() << "\n";
-
-        aggPlayer.TakeDamage(10);
-        std::cout << "Игрок после урона: ОЗ = " << aggPlayer.GetHealth() << "\n";
-        std::cout << "Игрок жив: " <<(aggPlayer.IsAlive() ? "да" : "нет") << "\n";
-    }
-
-    // --- Сценарий 5 ---
-    {
-        std::cout << "\n=== Сценарий 5: смерть от босса ===\n";
-
-        Player hero("Hero", 100, 2, Weapon::Type::eSword, "Excalibur", 25);
-        Boss   boss("Dragon", 200, 45, &hero);
-
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Бой начинается --\n";
-        boss.AttackTarget();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Игрок использует зелье --\n";
-        hero.UsePotion();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Босс атакует снова --\n";
-        boss.AttackTarget();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Игрок использует последнее зелье --\n";
-        hero.UsePotion();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Босс атакует снова --\n";
-        boss.AttackTarget();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Попытка использовать зелье, когда их нет --\n";
-        hero.UsePotion();
-
-        std::cout << "\n-- Босс наносит смертельный удар --\n";
-        boss.AttackTarget();
-        PrintState(hero, boss);
-
-        std::cout << "\n-- Проверка: игрок мёртв --\n";
-        std::cout << "Игрок жив: " <<(hero.IsAlive() ? "да" : "нет") << "\n";
-
-        std::cout << "\n-- Босс пытается атаковать мёртвого игрока --\n";
-        boss.AttackTarget();
-
-        std::cout << "\n-- Конец боя --\n";
+    catch (const std::exception& ex) {
+        std::cerr << "\n[ОШИБКА]: " << ex.what() << "\n";
     }
 
     std::cout << "\n=== Конец программы ===\n";
