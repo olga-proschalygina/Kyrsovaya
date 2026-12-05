@@ -1,41 +1,22 @@
-#pragma once
+﻿#pragma once
+#include "entity.hpp"
 
-#include "player.hpp"
-#include <cstdint>
-#include <string>
+namespace game {
+    class Player; // Предварительное объявление
 
-namespace game
-{
-
-    class Boss
-    {
+    class Boss : public BaseEntity {
     private:
-        std::string m_name{ "Boss" };
-        std::int32_t m_health{ 300 };
-        std::int32_t m_damage{ 40 };
-
-        Player* m_target{ nullptr };  // ���������
-
+        int m_damage;
     public:
-        Boss();
-        Boss(const std::string& name, std::int32_t health, std::int32_t damage, Player* target);
+        Boss(const std::string& name, int health, int damage);
+        Boss(const Boss& other);
+        ~Boss() override;
 
-        Boss(const Boss&) = default;
-        Boss& operator=(const Boss&) = default;
-        Boss(Boss&&) = default;
-        Boss& operator=(Boss&&) = default;
+        void TakeDamage(int damage) override;
+        std::unique_ptr<BaseEntity> Clone() const override;
+        std::string Describe() const override;
 
-        ~Boss();
-
-        [[nodiscard]] const std::string& GetName() const { return m_name; }
-        [[nodiscard]] std::int32_t GetHealth() const { return m_health; }
-        [[nodiscard]] bool IsAlive() const { return m_health > 0; }
-        [[nodiscard]] Player* GetTarget() const { return m_target; }
-
-        void SetTarget(Player* target) { m_target = target; }
-
-        bool AttackTarget();
-        void TakeDamage(std::int32_t damage);
+        // Босс атакует того, кого ему передали
+        void AttackTarget(Player& target);
     };
-
-} // namespace game
+}
